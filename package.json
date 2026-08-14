@@ -1,0 +1,14 @@
+{
+  "name": "guess-ra2-unit",
+  "version": "0.4.0-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:preview-content": "node scripts/content/build-preview-content.mjs",
+    "start": "node apps/preview/server.mjs",
+    "test": "node --test tests/app/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
