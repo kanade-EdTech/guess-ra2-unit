@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111712">
+  <title>红警猜单位 · 内部预览</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">RA2 INTELLIGENCE FILE</p>
+      <h1>红警猜单位</h1>
+    </div>
+    <span class="version" id="version">PREVIEW</span>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="mission-title">
+      <div class="radar" aria-hidden="true"><span></span></div>
+      <div>
+        <p class="eyebrow">今日行动 · 经典属性</p>
+        <h2 id="mission-title">识别神秘单位</h2>
+        <p>选择一个单位，情报系统将逐项比较属性。不限次数。</p>
+      </div>
+    </section>
+    <p class="preview-warning" id="warning" role="note"></p>
+    <section class="console" aria-label="单位猜测控制台">
+      <label for="unit-search">搜索单位</label>
+      <div class="controls">
+        <div class="combobox">
+          <input id="unit-search" type="search" role="combobox" aria-autocomplete="list"
+            aria-controls="unit-results" aria-expanded="false" autocomplete="off"
+            placeholder="输入中文名、英文名或内部 ID" disabled>
+          <div id="unit-results" class="search-results hidden" role="listbox"></div>
+        </div>
+        <button id="guess-button" type="button" disabled>提交情报</button>
+        <button id="reset-button" type="button" class="secondary">重置</button>
+      </div>
+      <p class="selection" id="selection">尚未选择单位。</p>
+      <p class="status" id="status" aria-live="polite">正在建立安全连接……</p>
+    </section>
+    <section id="hint" class="hint hidden" aria-live="polite"></section>
+    <section aria-labelledby="history-title">
+      <div class="section-title">
+        <h2 id="history-title">行动记录</h2>
+        <span id="guess-count">0 次猜测</span>
+      </div>
+      <div id="history" class="history"><p class="empty">尚未提交情报。</p></div>
+    </section>
+  </main>
+  <footer>非官方粉丝项目 · 内部预览数据 · 不包含原游戏素材</footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

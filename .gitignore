@@ -141,3 +141,13 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Local Red Alert 2 source data and generated review artifacts
+/rules.ini
+/rulesmd.ini
+/content/staging/
+/local-data/backups/
+/apps/preview/data/
+
+# Local recovery helpers
+/.tmp/
