@@ -1,4 +1,4 @@
--- Run as a MySQL administrator after migrations 001-006.
+-- Run as a MySQL administrator after migrations 001-008.
 -- This creates roles only. Create users and passwords interactively or via a secret manager.
 
 CREATE ROLE IF NOT EXISTS
@@ -12,6 +12,7 @@ GRANT ALL PRIVILEGES ON `guess_ra2_unit`.* TO 'guess_ra2_migrator_role';
 
 -- Draft content construction. Status changes remain blocked by database triggers.
 GRANT SELECT, INSERT, UPDATE, DELETE ON `guess_ra2_unit`.`content_versions` TO 'guess_ra2_importer_role';
+GRANT SELECT ON `guess_ra2_unit`.`game_modes` TO 'guess_ra2_importer_role';
 GRANT SELECT, INSERT, UPDATE, DELETE ON `guess_ra2_unit`.`source_files` TO 'guess_ra2_importer_role';
 GRANT SELECT, INSERT, UPDATE, DELETE ON `guess_ra2_unit`.`raw_ini_sections` TO 'guess_ra2_importer_role';
 GRANT SELECT, INSERT, UPDATE, DELETE ON `guess_ra2_unit`.`raw_ini_properties` TO 'guess_ra2_importer_role';
@@ -36,13 +37,18 @@ GRANT SELECT ON `guess_ra2_unit`.`content_versions` TO 'guess_ra2_releaser_role'
 GRANT SELECT ON `guess_ra2_unit`.`content_release_manifests` TO 'guess_ra2_releaser_role';
 GRANT SELECT ON `guess_ra2_unit`.`content_release_channels` TO 'guess_ra2_releaser_role';
 GRANT SELECT ON `guess_ra2_unit`.`content_version_transitions` TO 'guess_ra2_releaser_role';
+GRANT SELECT ON `guess_ra2_unit`.`game_modes` TO 'guess_ra2_releaser_role';
 GRANT SELECT ON `guess_ra2_unit`.`v_release_quality_issues` TO 'guess_ra2_releaser_role';
 GRANT EXECUTE ON PROCEDURE `guess_ra2_unit`.`sp_validate_content_version` TO 'guess_ra2_releaser_role';
 GRANT EXECUTE ON PROCEDURE `guess_ra2_unit`.`sp_activate_content_version` TO 'guess_ra2_releaser_role';
+GRANT EXECUTE ON PROCEDURE `guess_ra2_unit`.`sp_validate_game_mode_content_version` TO 'guess_ra2_releaser_role';
+GRANT EXECUTE ON PROCEDURE `guess_ra2_unit`.`sp_activate_game_mode_content_version` TO 'guess_ra2_releaser_role';
 
--- Runtime cannot see raw data, candidates, evidence, manifests, or inactive answers.
-GRANT SELECT ON `guess_ra2_unit`.`v_active_game_units` TO 'guess_ra2_app_role';
-GRANT SELECT ON `guess_ra2_unit`.`v_active_answer_pool` TO 'guess_ra2_app_role';
+-- Runtime only receives mode-keyed active views; classic views are legacy-only.
+GRANT SELECT ON `guess_ra2_unit`.`game_modes` TO 'guess_ra2_app_role';
+GRANT SELECT ON `guess_ra2_unit`.`v_active_game_mode_units` TO 'guess_ra2_app_role';
+GRANT SELECT ON `guess_ra2_unit`.`v_active_game_mode_answer_pool` TO 'guess_ra2_app_role';
+GRANT SELECT ON `guess_ra2_unit`.`v_active_game_mode_unit_aliases` TO 'guess_ra2_app_role';
 GRANT SELECT, INSERT ON `guess_ra2_unit`.`daily_puzzles` TO 'guess_ra2_app_role';
 GRANT SELECT, INSERT, UPDATE ON `guess_ra2_unit`.`daily_aggregates` TO 'guess_ra2_app_role';
 

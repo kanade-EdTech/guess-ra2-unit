@@ -1,12 +1,16 @@
 {
   "name": "guess-ra2-unit",
-  "version": "0.4.0-preview",
+  "version": "0.5.0-preview",
   "private": true,
   "type": "module",
   "scripts": {
     "build:preview-content": "node scripts/content/build-preview-content.mjs",
     "start": "node apps/preview/server.mjs",
-    "test": "node --test tests/app/*.test.mjs"
+    "test:app": "node --test tests/app/*.test.mjs",
+    "test:content": "node scripts/content/test-build-mode-content.mjs && node scripts/content/test-real-rules-v2.mjs",
+    "test:database": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/database/validate-schema.ps1",
+    "test": "node scripts/acceptance/run-all.mjs",
+    "test:full": "node scripts/acceptance/run-all.mjs --include-real-rules"
   },
   "engines": {
     "node": ">=22"

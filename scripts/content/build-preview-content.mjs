@@ -2,6 +2,7 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { GAME_MODE_KEYS, requireGameMode } from "../../packages/domain/game-modes.mjs";
 import { mergeVersionedUnits } from "../../packages/domain/versioned-units.mjs";
 import { deriveRegisteredMobileUnits } from "./derive-mobile-preview.mjs";
 import { deriveEngineerCapturableNeutralBuildings } from "./derive-neutral-buildings.mjs";
@@ -15,6 +16,7 @@ const EXPECTED_SOURCE_COUNTS = {
   ra2: { mobile: 71, excludedMobile: 37, sovietBuildings: 18, neutralBuildings: 5 },
   yr: { mobile: 99, excludedMobile: 56, sovietBuildings: 18, neutralBuildings: 8 },
 };
+const PREVIEW_ANSWER_SOURCE_IDS = Object.freeze({ ra2: "SHK", yr: "YURI" });
 
 function fieldsObject(fields) {
   return Object.fromEntries(fields.map((field) => [field.fieldName, field.proposedValue]));
@@ -43,6 +45,58 @@ function toRawVersionedUnit(candidate, version, contentGroup) {
     contentGroup,
     diagnostics: candidate.diagnostics ?? [],
     fields: fieldsObject(candidate.fields),
+  };
+}
+
+function buildModeRawUnits(mode, mobile, buildings, neutralBuildings) {
+  return [
+    ...mobile.units.map((unit) => toRawVersionedUnit(unit, mode, "mobile")),
+    ...buildings.map((unit) => toRawVersionedUnit(unit, mode, "soviet-building")),
+    ...neutralBuildings.map((unit) => toRawVersionedUnit(unit, mode, "neutral-building")),
+  ];
+}
+
+function buildModeSnapshot(mode, contentVersion, rawUnits, mobile, buildings, neutralBuildings) {
+  const definition = requireGameMode(mode);
+  const units = mergeVersionedUnits(rawUnits);
+  const answerSourceId = PREVIEW_ANSWER_SOURCE_IDS[mode];
+  const answer = units.find(({ sourceIds }) => sourceIds.includes(answerSourceId));
+  if (!answer) throw new Error(`${mode}: preview answer ${answerSourceId} was not generated`);
+  if (rawUnits.some(({ version }) => version !== mode)) {
+    throw new Error(`${mode}: cross-mode source record detected`);
+  }
+  if (units.some(({ versions }) => versions.length !== 1 || versions[0].key !== mode)) {
+    throw new Error(`${mode}: cross-mode merged unit detected`);
+  }
+
+  const blockedObjects = mobile.blocked.map((item) => ({ ...item, mode }));
+  const excludedObjects = mobile.excluded.map((item) => ({ ...item, mode }));
+  const sovietUnits = units.filter(({ fields }) => fields.factions?.includes("soviets"));
+  return {
+    key: definition.key,
+    labelZhHans: definition.labelZhHans,
+    labelEn: definition.labelEn,
+    sourceFile: definition.sourceFile,
+    contentVersion: `${contentVersion}:${mode}`,
+    rulesetVersion: mode === "ra2" ? 1 : 2,
+    answerId: answer.id,
+    answerPolicy: answer.reviewStatus === "human-approved-answer"
+      ? "human-approved-answer"
+      : "internal-preview-only",
+    warning: `内部预览：${definition.labelZhHans}题库只使用 ${definition.sourceFile}；共 ${units.length} 个可搜索候选。`,
+    coverage: {
+      sourceRecords: rawUnits.length,
+      mobileUnits: mobile.units.length,
+      sovietBuildings: buildings.length,
+      neutralBuildings: neutralBuildings.length,
+      excludedCivilianMobileRecords: excludedObjects.length,
+      blockedObjects: blockedObjects.length,
+      mergedUnits: units.length,
+      sovietFactionCandidates: sovietUnits.length,
+    },
+    blockedObjects,
+    excludedObjects,
+    units,
   };
 }
 
@@ -90,54 +144,28 @@ for (const [version, mobile, buildings, neutralBuildings] of [
   }
 }
 
-const rawUnits = [
-  ...originalMobile.units.map((unit) => toRawVersionedUnit(unit, "ra2", "mobile")),
-  ...originalBuildings.map((unit) => toRawVersionedUnit(unit, "ra2", "soviet-building")),
-  ...originalNeutralBuildings.map((unit) => toRawVersionedUnit(unit, "ra2", "neutral-building")),
-  ...revengeMobile.units.map((unit) => toRawVersionedUnit(unit, "yr", "mobile")),
-  ...revengeBuildings.map((unit) => toRawVersionedUnit(unit, "yr", "soviet-building")),
-  ...revengeNeutralBuildings.map((unit) => toRawVersionedUnit(unit, "yr", "neutral-building")),
-];
-const units = mergeVersionedUnits(rawUnits);
-const answer = units.find(({ sourceIds, versions }) =>
-  sourceIds.includes("YURI") && versions.some(({ key }) => key === "yr") && versions.length === 1,
-);
-if (!answer) throw new Error("Yuri's Revenge YURI answer variant was not generated");
-const blockedObjects = [
-  ...originalMobile.blocked.map((item) => ({ ...item, version: "ra2" })),
-  ...revengeMobile.blocked.map((item) => ({ ...item, version: "yr" })),
-];
-const excludedObjects = [
-  ...originalMobile.excluded.map((item) => ({ ...item, version: "ra2" })),
-  ...revengeMobile.excluded.map((item) => ({ ...item, version: "yr" })),
-];
-const sovietUnits = units.filter(({ fields }) => fields.factions?.includes("soviets"));
+const rawUnitsByMode = {
+  ra2: buildModeRawUnits("ra2", originalMobile, originalBuildings, originalNeutralBuildings),
+  yr: buildModeRawUnits("yr", revengeMobile, revengeBuildings, revengeNeutralBuildings),
+};
+const modeInputs = {
+  ra2: [originalMobile, originalBuildings, originalNeutralBuildings],
+  yr: [revengeMobile, revengeBuildings, revengeNeutralBuildings],
+};
+const modes = Object.fromEntries(GAME_MODE_KEYS.map((mode) => [
+  mode,
+  buildModeSnapshot(mode, review.contentVersion, rawUnitsByMode[mode], ...modeInputs[mode]),
+]));
+
 const output = {
-  schemaVersion: 3,
-  productVersion: "0.4.0-preview",
+  schemaVersion: 4,
+  productVersion: "0.5.0-preview",
   contentVersion: review.contentVersion,
-  rulesetVersion: 2,
-  answerId: answer.id,
-  warning: `内部预览版：平民移动单位和普通平民建筑已排除；保留 ${originalNeutralBuildings.length + revengeNeutralBuildings.length} 条具有工程师占领证据的两版中立建筑源记录。共 ${units.length} 个可搜索候选。`,
-  coverage: {
-    sourceRecords: rawUnits.length,
-    originalMobileUnits: originalMobile.units.length,
-    revengeMobileUnits: revengeMobile.units.length,
-    originalSovietBuildings: originalBuildings.length,
-    revengeSovietBuildings: revengeBuildings.length,
-    originalNeutralBuildings: originalNeutralBuildings.length,
-    revengeNeutralBuildings: revengeNeutralBuildings.length,
-    excludedCivilianMobileRecords: excludedObjects.length,
-    mergedUnits: units.length,
-    sovietFactionCandidates: sovietUnits.length,
-  },
-  blockedObjects,
-  excludedObjects,
-  units,
+  modes,
 };
 
 await mkdir(dirname(OUTPUT), { recursive: true });
 await writeFile(OUTPUT, `${JSON.stringify(output, null, 2)}\n`, "utf8");
 process.stdout.write(
-  `preview content: ${rawUnits.length} source records -> ${units.length} merged units, answer=${answer.id}\n`,
+  `preview content: ra2=${modes.ra2.units.length} units, yr=${modes.yr.units.length} units\n`,
 );
