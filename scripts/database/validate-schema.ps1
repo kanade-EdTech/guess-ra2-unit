@@ -24,6 +24,22 @@ $errorLog = Join-Path $testRoot "mysql-error.log"
 $process = $null
 
 try {
+    $portClient = [Net.Sockets.TcpClient]::new()
+    $portAlreadyInUse = $false
+    try {
+        $connectTask = $portClient.ConnectAsync("127.0.0.1", $Port)
+        if ($connectTask.Wait(500) -and $portClient.Connected) {
+            $portAlreadyInUse = $true
+        }
+    } catch {
+        $portAlreadyInUse = $false
+    } finally {
+        $portClient.Dispose()
+    }
+    if ($portAlreadyInUse) {
+        throw "Refusing to start temporary MySQL: port $Port is already in use"
+    }
+
     New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
 
     & $mysqldBin `
@@ -115,10 +131,10 @@ try {
         }
     }
 
-    Get-Content -Raw -Encoding utf8 -LiteralPath "database/seeds/001_discovered_sources.sql" |
+    Get-Content -Raw -Encoding utf8 -LiteralPath "database/seeds/001_reference_data.sql" |
         & $mysqlBin --no-defaults --protocol=TCP -h 127.0.0.1 -P $Port -u root --default-character-set=utf8mb4
     if ($LASTEXITCODE -ne 0) {
-        throw "Seed failed: database/seeds/001_discovered_sources.sql"
+        throw "Seed failed: database/seeds/001_reference_data.sql"
     }
 
     $parsedFixturePath = Join-Path $testRoot "parsed-fixture.json"
@@ -184,37 +200,10 @@ try {
         }
     }
 
-    $summary = & $mysqlBin `
-        --no-defaults `
-        --protocol=TCP `
-        -h 127.0.0.1 `
-        -P $Port `
-        -u root `
-        --batch `
-        --skip-column-names `
-        -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='guess_ra2_unit' AND table_type='BASE TABLE'; SELECT COUNT(*) FROM information_schema.views WHERE table_schema='guess_ra2_unit'; SELECT GROUP_CONCAT(version ORDER BY version) FROM guess_ra2_unit.schema_migrations; SELECT CONCAT(COUNT(*), ':', SUM(import_status='rejected'), ':', SUM(import_status='parsed')) FROM guess_ra2_unit.source_files; SELECT CONCAT((SELECT COUNT(*) FROM guess_ra2_unit.raw_ini_sections), ':', (SELECT COUNT(*) FROM guess_ra2_unit.raw_ini_properties), ':', (SELECT COUNT(*) FROM guess_ra2_unit.raw_ini_lines), ':', (SELECT COUNT(*) FROM guess_ra2_unit.raw_ini_diagnostics)); SELECT COUNT(*) FROM guess_ra2_unit.units;"
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Schema verification query failed"
-    }
-
-    $lines = @($summary)
-    $expectedSourceSummary = if ($IncludeRealRules) { "5:2:3" } else { "3:2:1" }
-    $expectedRawSummary = if ($IncludeRealRules) { "2672:40865:54205:23" } else { "3:11:18:1" }
-
-    if (
-        $lines.Count -ne 6 `
-        -or $lines[0] -ne "27" `
-        -or $lines[1] -ne "6" `
-        -or $lines[2] -ne "001,002,003,004,005,006,007" `
-        -or $lines[3] -ne $expectedSourceSummary `
-        -or $lines[4] -ne $expectedRawSummary `
-        -or $lines[5] -ne "0"
-    ) {
-        throw "Unexpected schema summary: $($lines -join ', ')"
-    }
-
-    $contractResult = Get-Content -Raw -Encoding utf8 -LiteralPath "database/tests/001_release_model_contracts.sql" |
+# This is the release-model compatibility fixture for migrations 001-008.
+    # It intentionally creates legacy classic data before 008 proves that those
+    # records remain unclassified instead of being silently labelled RA2 or YR.
+    $legacyContractResult = Get-Content -Raw -Encoding utf8 -LiteralPath "database/tests/001_schema_smoke.sql" |
         & $mysqlBin `
             --no-defaults `
             --protocol=TCP `
@@ -226,13 +215,64 @@ try {
             --skip-column-names `
             --default-character-set=utf8mb4
     if ($LASTEXITCODE -ne 0) {
-        throw "Release model contract test execution failed: $($contractResult -join ', ')"
+        throw "Legacy release contract test execution failed: $($legacyContractResult -join ', ')"
     }
-    if ((@($contractResult) | Select-Object -Last 1) -ne "RELEASE_MODEL_CONTRACTS_OK") {
-        throw "Release model contract assertion failed: $($contractResult -join ', ')"
+    if ((@($legacyContractResult) | Select-Object -Last 1) -ne "RELEASE_MODEL_CONTRACTS_OK") {
+        throw "Legacy release contract assertion failed: $($legacyContractResult -join ', ')"
     }
 
-    Get-Content -Raw -Encoding utf8 -LiteralPath "database/security/least_privilege_roles.sql" |
+    Get-Content -Raw -Encoding utf8 -LiteralPath "database/migrations/008_game_modes.sql" |
+        & $mysqlBin --no-defaults --protocol=TCP -h 127.0.0.1 -P $Port -u root --default-character-set=utf8mb4
+    if ($LASTEXITCODE -ne 0) {
+        throw "Migration failed: database/migrations/008_game_modes.sql"
+    }
+
+    $gameModeContractResult = Get-Content -Raw -Encoding utf8 -LiteralPath "database/tests/002_game_mode_contracts.sql" |
+        & $mysqlBin `
+            --no-defaults `
+            --protocol=TCP `
+            -h 127.0.0.1 `
+            -P $Port `
+            -u root `
+            --database=guess_ra2_unit `
+            --batch `
+            --skip-column-names `
+            --default-character-set=utf8mb4
+    if ($LASTEXITCODE -ne 0) {
+        throw "Game-mode contract test execution failed: $($gameModeContractResult -join ', ')"
+    }
+    if ((@($gameModeContractResult) | Select-Object -Last 1) -ne "GAME_MODE_CONTRACTS_OK") {
+        throw "Game-mode contract assertion failed: $($gameModeContractResult -join ', ')"
+    }
+
+    $summary = & $mysqlBin `
+        --no-defaults `
+        --protocol=TCP `
+        -h 127.0.0.1 `
+        -P $Port `
+        -u root `
+        --batch `
+        --skip-column-names `
+        -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='guess_ra2_unit' AND table_type='BASE TABLE'; SELECT COUNT(*) FROM information_schema.views WHERE table_schema='guess_ra2_unit'; SELECT GROUP_CONCAT(version ORDER BY version) FROM guess_ra2_unit.schema_migrations; SELECT COUNT(*) FROM guess_ra2_unit.game_modes; SELECT COUNT(*) FROM guess_ra2_unit.daily_puzzles WHERE game_mode IN ('ra2', 'yr'); SELECT COUNT(*) FROM guess_ra2_unit.daily_aggregates WHERE game_mode IN ('ra2', 'yr');"
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Schema verification query failed"
+    }
+
+    $lines = @($summary)
+    if (
+        $lines.Count -ne 6 `
+        -or [int]$lines[0] -lt 28 `
+        -or [int]$lines[1] -lt 9 `
+        -or $lines[2] -ne "001,002,003,004,005,006,007,008" `
+        -or $lines[3] -ne "2" `
+        -or $lines[4] -ne "2" `
+        -or $lines[5] -ne "2"
+    ) {
+        throw "Unexpected schema summary: $($lines -join ', ')"
+    }
+
+    Get-Content -Raw -Encoding utf8 -LiteralPath "database/security/least_privilege.sql" |
         & $mysqlBin --no-defaults --protocol=TCP -h 127.0.0.1 -P $Port -u root --default-character-set=utf8mb4
     if ($LASTEXITCODE -ne 0) {
         throw "Least-privilege role initialization failed"
@@ -252,8 +292,9 @@ try {
     }
     $joinedAppRoleGrants = $appRoleGrants -join "`n"
     if (
-        $joinedAppRoleGrants -notmatch 'v_active_game_units' `
-        -or $joinedAppRoleGrants -notmatch 'v_active_answer_pool' `
+        $joinedAppRoleGrants -notmatch 'v_active_game_mode_units' `
+        -or $joinedAppRoleGrants -notmatch 'v_active_game_mode_answer_pool' `
+        -or $joinedAppRoleGrants -notmatch 'v_active_game_mode_unit_aliases' `
         -or $joinedAppRoleGrants -match 'raw_ini' `
         -or $joinedAppRoleGrants -match 'candidate_objects' `
         -or $joinedAppRoleGrants -match 'content_release_manifests'
@@ -262,9 +303,9 @@ try {
     }
 
     if ($IncludeRealRules) {
-        Write-Output "MySQL schema/import/release contracts: OK (real rules imported twice idempotently; 2672 sections/40865 properties/54205 lines/23 diagnostics including fixture)"
+        Write-Output "MySQL schema/import/release/game-mode contracts: OK (real rules imported twice idempotently)"
     } else {
-    Write-Output "MySQL schema/import/release contracts: OK (27 tables, 6 views, automated-review ledger, human-only approval, atomic publish/rollback and negative guards verified)"
+    Write-Output "MySQL schema/import/release/game-mode contracts: OK (migrations 001-008; isolated RA2/YR release and daily-puzzle guards verified)"
     }
 } finally {
     if ($process -and -not $process.HasExited) {

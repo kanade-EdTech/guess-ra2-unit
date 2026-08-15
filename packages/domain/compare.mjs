@@ -1,3 +1,11 @@
+import { requireGameMode } from "./game-modes.mjs";
+import {
+  findModeUnit,
+  ModeContentUnavailableError,
+  requireModeSnapshot,
+  requireModeUnit,
+} from "./mode-units.mjs";
+
 export const FIELD_ORDER = [
   "factions", "unitType", "transportCapacity", "turretType", "range",
   "dps", "techTier", "footprint", "controlType", "cost",
@@ -28,7 +36,7 @@ function direction(field, answer, guess) {
   return null;
 }
 
-export function compareUnits(answer, guess) {
+function compareUnits(answer, guess) {
   return FIELD_ORDER.map((field) => {
     const answerValue = comparableValue(field, answer.fields[field]);
     const guessValue = comparableValue(field, guess.fields[field]);
@@ -45,10 +53,23 @@ export function compareUnits(answer, guess) {
   });
 }
 
-export function evaluateGuess(content, unitId, incorrectGuessCount = 0) {
-  const answer = content.units.find((unit) => unit.id === content.answerId);
-  const guess = content.units.find((unit) => unit.id === unitId);
-  if (!answer || !guess) throw new Error("Unknown preview unit");
+export function compareModeUnits(mode, answer, guess) {
+  const gameMode = requireGameMode(mode);
+  requireModeUnit(gameMode.key, answer);
+  requireModeUnit(gameMode.key, guess);
+  return compareUnits(answer, guess);
+}
+
+export function evaluateModeGuess(content, mode, unitId, incorrectGuessCount = 0) {
+  const gameMode = requireGameMode(mode);
+  const snapshot = requireModeSnapshot(content, gameMode.key);
+  let answer;
+  try {
+    answer = findModeUnit(gameMode.key, snapshot.units, snapshot.answerId);
+  } catch {
+    throw new ModeContentUnavailableError(gameMode.key);
+  }
+  const guess = findModeUnit(gameMode.key, snapshot.units, unitId);
   const solved = answer.id === guess.id;
   const nextIncorrectCount = solved ? incorrectGuessCount : incorrectGuessCount + 1;
   return {
@@ -56,10 +77,10 @@ export function evaluateGuess(content, unitId, incorrectGuessCount = 0) {
       id: guess.id,
       nameZhHans: guess.nameZhHans,
       nameEn: guess.nameEn,
-      versionZhHans: guess.versions.map(({ labelZhHans }) => labelZhHans).join(" / "),
-      versionEn: guess.versions.map(({ labelEn }) => labelEn).join(" / "),
+      versionZhHans: guess.versions[0].labelZhHans,
+      versionEn: guess.versions[0].labelEn,
     },
-    feedback: compareUnits(answer, guess),
+    feedback: compareModeUnits(gameMode.key, answer, guess),
     solved,
     incorrectGuessCount: nextIncorrectCount,
     unlockedHint: !solved && nextIncorrectCount >= 2

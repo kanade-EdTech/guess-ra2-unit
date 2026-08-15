@@ -1,9 +1,8 @@
+import { GAME_MODES } from "./game-modes.mjs";
+
 const VERSION_ORDER = new Map([["ra2", 1], ["yr", 2]]);
 
-export const GAME_VERSIONS = {
-  ra2: { key: "ra2", labelZhHans: "原版", labelEn: "Red Alert 2" },
-  yr: { key: "yr", labelZhHans: "尤复", labelEn: "Yuri's Revenge" },
-};
+export const GAME_VERSIONS = GAME_MODES;
 
 function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue);

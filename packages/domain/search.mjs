@@ -1,3 +1,6 @@
+import { requireGameMode } from "./game-modes.mjs";
+import { requireModeUnitCollection } from "./mode-units.mjs";
+
 export function normalizeSearchText(input) {
   return String(input ?? "")
     .normalize("NFKC")
@@ -17,7 +20,7 @@ export function buildSearchDocument(unit) {
   ].filter(Boolean).map(normalizeSearchText))];
 }
 
-export function searchUnits(units, query, limit = 12) {
+function searchUnits(units, query, limit = 12) {
   const normalizedQuery = normalizeSearchText(query);
   if (!normalizedQuery) return [];
   return units
@@ -35,4 +38,10 @@ export function searchUnits(units, query, limit = 12) {
       || left.unit.internalId.localeCompare(right.unit.internalId, "en"))
     .slice(0, Math.max(1, limit))
     .map(({ unit }) => unit);
+}
+
+export function searchModeUnits(mode, units, query, limit = 12) {
+  const gameMode = requireGameMode(mode);
+  const modeUnits = requireModeUnitCollection(gameMode.key, units);
+  return searchUnits(modeUnits, query, limit);
 }

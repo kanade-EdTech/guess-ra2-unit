@@ -48,7 +48,7 @@ const VERSIONED_NAMES_ZH_HANS = {
 };
 
 const SEARCH_ALIASES = {
-  SHK: ["磁爆步兵", "磁暴步兵", "特斯拉步兵"],
+  SHK: ["磁爆步兵", "磁暴步兵", "特斯拉步兵", "Tesla Trooper"],
   TESLA: ["磁爆线圈", "特斯拉线圈"],
 };
 

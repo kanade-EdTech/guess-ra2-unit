@@ -4,10 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111712">
-  <title>红警猜单位 · 内部预览</title>
+  <meta name="description" content="红警猜单位 — 在原版与尤里的复仇双模式中猜测神秘单位，逐项比对属性。非官方粉丝项目，内部预览。">
+  <title>红警猜单位 · 双模式内部预览</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+
+  <!-- ── 顶部品牌栏 ─────────────────────────────────────────── -->
   <header class="topbar">
     <div>
       <p class="eyebrow">RA2 INTELLIGENCE FILE</p>
@@ -15,41 +18,132 @@
     </div>
     <span class="version" id="version">PREVIEW</span>
   </header>
+
   <main>
-    <section class="hero" aria-labelledby="mission-title">
-      <div class="radar" aria-hidden="true"><span></span></div>
-      <div>
-        <p class="eyebrow">今日行动 · 经典属性</p>
-        <h2 id="mission-title">识别神秘单位</h2>
-        <p>选择一个单位，情报系统将逐项比较属性。不限次数。</p>
+
+    <!-- ── 模式选择界面（首次进入 / 无有效模式时显示） ─────── -->
+    <section id="mode-screen" class="mode-screen hidden" aria-labelledby="mode-screen-title">
+      <div class="mode-screen-inner">
+        <p class="eyebrow">战区情报系统</p>
+        <h2 id="mode-screen-title">选择游戏模式</h2>
+        <p class="mode-screen-desc">请选择游戏版本以载入对应题库，两个模式的记录完全独立。</p>
+        <p class="mode-screen-error hidden" id="mode-screen-error" role="alert"></p>
+        <fieldset class="mode-cards" id="mode-selector-initial" role="radiogroup" aria-labelledby="mode-screen-title">
+          <legend class="sr-only">选择游戏模式</legend>
+          <label class="mode-card mode-card--ra2" id="mode-card-initial-ra2">
+            <input type="radio" name="initial-game-mode" value="ra2" class="sr-only">
+            <span class="mode-card__check" aria-hidden="true"></span>
+            <span class="mode-card__badge mode-card__badge--ra2">RA2</span>
+            <strong class="mode-card__title">原版</strong>
+            <span class="mode-card__subtitle">Red Alert 2</span>
+            <span class="mode-card__hint">94 个候选单位</span>
+          </label>
+          <label class="mode-card mode-card--yr" id="mode-card-initial-yr">
+            <input type="radio" name="initial-game-mode" value="yr" class="sr-only">
+            <span class="mode-card__check" aria-hidden="true"></span>
+            <span class="mode-card__badge mode-card__badge--yr">YR</span>
+            <strong class="mode-card__title">尤里的复仇</strong>
+            <span class="mode-card__subtitle">Yuri's Revenge</span>
+            <span class="mode-card__hint">125 个候选单位</span>
+          </label>
+        </fieldset>
+        <button id="mode-confirm-btn" class="mode-confirm-btn" type="button" disabled>
+          进入战区 →
+        </button>
       </div>
     </section>
-    <p class="preview-warning" id="warning" role="note"></p>
-    <section class="console" aria-label="单位猜测控制台">
-      <label for="unit-search">搜索单位</label>
-      <div class="controls">
-        <div class="combobox">
-          <input id="unit-search" type="search" role="combobox" aria-autocomplete="list"
-            aria-controls="unit-results" aria-expanded="false" autocomplete="off"
-            placeholder="输入中文名、英文名或内部 ID" disabled>
-          <div id="unit-results" class="search-results hidden" role="listbox"></div>
+
+    <!-- ── 主游戏界面 ─────────────────────────────────────────── -->
+    <div id="game-screen" class="hidden">
+
+      <!-- 行内模式切换器（游戏中顶部） -->
+      <section class="mode-switcher-bar" aria-label="当前游戏模式">
+        <fieldset class="mode-switcher" id="mode-switcher" role="radiogroup" aria-label="切换游戏模式">
+          <legend class="sr-only">切换游戏模式</legend>
+          <label class="mode-tab mode-tab--ra2" id="mode-tab-ra2">
+            <input type="radio" name="game-mode" value="ra2" class="sr-only" id="radio-ra2">
+            <span class="mode-tab__badge">RA2</span>
+            <span class="mode-tab__name">原版</span>
+          </label>
+          <label class="mode-tab mode-tab--yr" id="mode-tab-yr">
+            <input type="radio" name="game-mode" value="yr" class="sr-only" id="radio-yr">
+            <span class="mode-tab__badge">YR</span>
+            <span class="mode-tab__name">尤里的复仇</span>
+          </label>
+        </fieldset>
+        <span class="mode-unit-count" id="mode-unit-count" aria-live="polite"></span>
+      </section>
+
+      <!-- 今日任务区 -->
+      <section class="hero" aria-labelledby="mission-title">
+        <div class="radar" aria-hidden="true"><span></span></div>
+        <div>
+          <p class="eyebrow" id="mission-eyebrow">今日行动 · 经典属性</p>
+          <h2 id="mission-title">识别神秘单位</h2>
+          <p>选择一个单位，情报系统将逐项比较属性。不限次数。</p>
         </div>
-        <button id="guess-button" type="button" disabled>提交情报</button>
-        <button id="reset-button" type="button" class="secondary">重置</button>
-      </div>
-      <p class="selection" id="selection">尚未选择单位。</p>
-      <p class="status" id="status" aria-live="polite">正在建立安全连接……</p>
-    </section>
-    <section id="hint" class="hint hidden" aria-live="polite"></section>
-    <section aria-labelledby="history-title">
-      <div class="section-title">
-        <h2 id="history-title">行动记录</h2>
-        <span id="guess-count">0 次猜测</span>
-      </div>
-      <div id="history" class="history"><p class="empty">尚未提交情报。</p></div>
-    </section>
+      </section>
+
+      <p class="preview-warning" id="warning" role="note"></p>
+
+      <!-- 搜索控制台 -->
+      <section class="console" aria-label="单位猜测控制台">
+        <label for="unit-search">搜索单位</label>
+        <div class="controls">
+          <div class="combobox">
+            <input id="unit-search" type="search" role="combobox" aria-autocomplete="list"
+              aria-controls="unit-results" aria-expanded="false" autocomplete="off"
+              placeholder="输入中文名、英文名或内部 ID" disabled>
+            <div id="unit-results" class="search-results hidden" role="listbox"></div>
+          </div>
+          <button id="guess-button" type="button" disabled>提交情报</button>
+          <button id="reset-button" type="button" class="secondary">重置本局</button>
+        </div>
+        <p class="selection" id="selection">尚未选择单位。</p>
+        <p class="status" id="status" aria-live="polite">正在建立安全连接……</p>
+      </section>
+
+      <!-- 武器提示 -->
+      <section id="hint" class="hint hidden" aria-live="polite" aria-label="武器情报提示"></section>
+
+      <!-- 猜测历史 -->
+      <section aria-labelledby="history-title">
+        <div class="section-title">
+          <h2 id="history-title">行动记录</h2>
+          <span id="guess-count">0 次猜测</span>
+        </div>
+        <div id="history" class="history"><p class="empty">尚未提交情报。</p></div>
+      </section>
+
+    </div><!-- /#game-screen -->
+
+    <!-- 全局错误状态（URL 模式非法等） -->
+    <div id="error-screen" class="error-screen hidden" role="alert" aria-live="assertive">
+      <p class="eyebrow">系统错误</p>
+      <p id="error-message"></p>
+      <button id="error-retry-btn" type="button">重新选择模式</button>
+    </div>
+
   </main>
+
+  <!-- ── 模式切换确认对话框 ─────────────────────────────────── -->
+  <dialog id="switch-dialog" aria-labelledby="switch-dialog-title" aria-describedby="switch-dialog-desc">
+    <div class="dialog-inner">
+      <p class="eyebrow">切换确认</p>
+      <h2 id="switch-dialog-title">切换游戏模式</h2>
+      <p id="switch-dialog-desc">当前进度会自动保存，切换后将恢复目标模式的历史记录与进度。</p>
+      <div class="dialog-actions">
+        <button id="switch-confirm-btn" type="button" class="btn-primary">继续切换</button>
+        <button id="switch-cancel-btn" type="button" class="secondary">取消</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ── 无障碍：全局状态播报 ──────────────────────────────── -->
+  <div id="live-region" aria-live="assertive" aria-atomic="true" class="sr-only"></div>
+
   <footer>非官方粉丝项目 · 内部预览数据 · 不包含原游戏素材</footer>
+
   <script type="module" src="/app.js"></script>
 </body>
 </html>
